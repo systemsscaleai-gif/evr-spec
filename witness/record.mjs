@@ -135,12 +135,20 @@ export function canonical(value) {
 
 export const sha256 = (text) => createHash("sha256").update(text, "utf8").digest("hex");
 
-/** The published keys as the site lists them, or an Error. */
+/**
+ * The published keys as the site lists them, or an Error. A post-quantum key's ML-DSA-65 public key is
+ * kept too, so keys_sha256 covers both halves; an Ed25519 key reads exactly as before, so its
+ * fingerprint does not move.
+ */
 export function readKeys(body) {
   if (!isRecord(body) || !Array.isArray(body.keys) || !body.keys.length) throw new Error("the key list is missing or empty");
   return body.keys.map((key) => {
     if (!isRecord(key) || typeof key.key_id !== "string" || typeof key.public_key !== "string") throw new Error("a published key is malformed");
-    return { key_id: key.key_id, public_key: key.public_key, algorithm: typeof key.algorithm === "string" ? key.algorithm : null, created_at: typeof key.created_at === "string" ? key.created_at : null, retired_at: typeof key.retired_at === "string" ? key.retired_at : null };
+    if (key.pq_public_key !== undefined && typeof key.pq_public_key !== "string") throw new Error("a published key is malformed");
+    return {
+      key_id: key.key_id, public_key: key.public_key, algorithm: typeof key.algorithm === "string" ? key.algorithm : null, created_at: typeof key.created_at === "string" ? key.created_at : null, retired_at: typeof key.retired_at === "string" ? key.retired_at : null,
+      ...(typeof key.pq_public_key === "string" ? { pq_public_key: key.pq_public_key } : {}),
+    };
   });
 }
 
